@@ -4,23 +4,63 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Chat App</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="../Static/styles.css">
 </head>
 <body>
+    <!-- Language Selection Overlay -->
+    <div id="language-overlay" class="language-overlay">
+        <div class="overlay-content">
+            <h2>Choose Language</h2>
+            <div class="flag-buttons">
+                <button id="select-english" onclick="selectLanguage('en')">
+                    <span class="flag">🇺🇸</span>
+                    <span class="label">1 - English</span>
+                </button>
+                <button id="select-hindi" onclick="selectLanguage('hi')">
+                    <span class="flag">🇮🇳</span>
+                    <span class="label">2 - Hindi</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div class="sidebar">
         <button class="new-chat" onclick="newChat()">+ New Chat</button>
         <h2>Chat History</h2>
         <ul class="chat-history" id="chat-history"></ul>
     </div>
+
     <div class="main">
         <div class="chat-area" id="chat-area"></div>
+
         <div class="input-area">
-            <input type="text" id="prompt" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
-            <button id="audio-btn" onclick="startRecording()">🎤</button>
-            <button id="send-btn" onclick="sendMessage()">Send</button>
-            <audio id="audio-preview" controls autoplay style="display: none;"></audio>
+            <!-- 🔊 AUDIO PREVIEW ABOVE THE INPUT ROW -->
+            <div id="audio-container">
+                <audio id="audio-preview" controls></audio>
+            </div>
+
+            <!-- New wrapper for the horizontal row -->
+            <div class="input-row">
+                <div class="input-wrapper">
+                    <input 
+                        type="text" 
+                        id="prompt" 
+                        placeholder="Type your message..." 
+                        onkeypress="handleKeyPress(event)"
+                    >
+                    <div id="voice-visualizer"></div>
+                </div>
+
+                <button id="audio-btn" onclick="startRecording()">🎤</button>
+
+                <button id="send-btn" onclick="sendMessage()">
+                    <img src="../Static/icons/send.png" alt="Send Icon">
+                </button>
+            </div>
         </div>
     </div>
-    <script src="script.js"></script>
+
+    <script src="../JS/language.js"></script>
+    <script src="../JS/script.js"></script>
 </body>
 </html>
