@@ -147,6 +147,7 @@ body {
 }
 
 /* Voice visualizer */
+/* Voice visualizer */
 #voice-visualizer {
     position: absolute;
     right: 15px;
@@ -180,6 +181,41 @@ body {
     100% { transform: scaleY(1); }
 }
 
+/*
+#voice-visualizer {
+    position: absolute;
+    right: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 18px;
+    display: none;
+    gap: 3px;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#voice-visualizer span {
+    width: 3px;
+    background: #FFF;
+    border-radius: 3px;
+    animation: bounce 0.6s infinite ease-in-out;
+}
+
+#voice-visualizer span:nth-child(1) { height: 4px; animation-delay: 0ms; }
+#voice-visualizer span:nth-child(2) { height: 8px; animation-delay: 80ms; }
+#voice-visualizer span:nth-child(3) { height: 12px; animation-delay: 160ms; }
+#voice-visualizer span:nth-child(4) { height: 8px; animation-delay: 240ms; }
+#voice-visualizer span:nth-child(5) { height: 4px; animation-delay: 320ms; }
+
+@keyframes bounce {
+    0%   { transform: scaleY(1); }
+    50%  { transform: scaleY(2.2); }
+    100% { transform: scaleY(1); }
+}
+*/
 /* ROUND BUTTONS */
 #audio-btn,
 #send-btn {
@@ -219,67 +255,4 @@ body {
     0%   { transform: scale(1); }
     50%  { transform: scale(1.15); }
     100% { transform: scale(1); }
-}
-
-/* Language Overlay */
-.language-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.7);  /* Semi-transparent to show main page underneath */
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-}
-
-.overlay-content {
-    background: #111;
-    padding: 30px;
-    border-radius: 12px;
-    text-align: center;
-    border: 1px solid #3d3d3d;
-    max-width: 400px;
-    width: 90%;
-}
-
-.overlay-content h2 {
-    color: #FFF;
-    margin-bottom: 20px;
-}
-
-.flag-buttons {
-    display: flex;
-    justify-content: space-around;
-    gap: 20px;
-}
-
-.flag-buttons button {
-    background: #000;
-    color: #FFF;
-    border: 1px solid #3d3d3d;
-    padding: 15px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: 0.2s ease;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    width: 120px;
-}
-
-.flag-buttons button:hover {
-    background: #1a1a1a;
-}
-
-.flag {
-    font-size: 40px;  /* Large flag emoji */
-}
-
-.label {
-    font-size: 14px;
-    color: #CCC;
 }

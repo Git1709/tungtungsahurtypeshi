@@ -26,7 +26,7 @@ ws.onmessage = function(event) {
         // Pass pending audio to the message
         addMessage('user', data.content, pendingAudioUrl);
         pendingAudioUrl = null;  // Clear after use
-        ws.send(JSON.stringify({ type: 'text', content: data.content, language: getSelectedLanguage() }));
+        ws.send(JSON.stringify({ type: 'text', content: data.content }));
 
     } 
     
@@ -81,7 +81,7 @@ function sendMessage() {
         // Attach any pending audio to this message
         addMessage('user', prompt, pendingAudioUrl);
         pendingAudioUrl = null;  // Clear after use
-        ws.send(JSON.stringify({ type: 'text', content: prompt, language: getSelectedLanguage() }));
+        ws.send(JSON.stringify({ type: 'text', content: prompt }));
         document.getElementById('prompt').value = '';
         saveCurrentChat();
     }
@@ -130,7 +130,7 @@ async function startRecording() {
             const reader = new FileReader();
             reader.onload = () => {
                 const base64Audio = reader.result.split(',')[1];
-                ws.send(JSON.stringify({ type: 'audio', content: base64Audio, language: getSelectedLanguage() }));
+                ws.send(JSON.stringify({ type: 'audio', content: base64Audio }));
             };
             reader.readAsDataURL(audioBlob);
         };
