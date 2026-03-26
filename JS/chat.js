@@ -299,7 +299,7 @@ function scrollToBottom() {
   const vp = document.getElementById('chat-viewport');
   vp.scrollTop = vp.scrollHeight;
 }
-
+//will vibe coding save the day??
 async function sendMessage() {
   const ta   = document.getElementById('prompt');
   const text = ta.value.trim();
@@ -311,17 +311,54 @@ async function sendMessage() {
   document.getElementById('send-btn').disabled = true;
 
   try {
-    const res  = await fetch(`${API}/api/chat`, {
+    const res = await fetch(`${API}/api/chat`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ message: text, session_id: sessionId })
     });
-    const data = await res.json();
+
     removeLoadingBubble();
-    if (data.success) {
-      appendMessage('ai', extractAIResponse(data.response));
-    } else {
-      appendMessage('ai', '⚠️ Error: ' + (data.error || 'Something went wrong.'));
+
+    // Create the AI bubble that we'll stream into
+    const wrapper = appendMessage('ai', '', false); // empty, don't save yet
+    const bubble  = wrapper.querySelector('.message-bubble.ai');
+    let fullText  = '';
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let   buf     = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+
+      // SSE lines come as "data: {...}\n\n"
+      const lines = buf.split('\n\n');
+      buf = lines.pop(); // keep incomplete chunk
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const payload = JSON.parse(line.slice(6));
+          if (payload.error) {
+            bubble.innerHTML = renderMarkdown('⚠️ ' + payload.error);
+            break;
+          }
+          if (payload.token) {
+            fullText += payload.token;
+            bubble.innerHTML = renderMarkdown(fullText);
+            scrollToBottom();
+          }
+          if (payload.done) {
+            // save final message to chat history
+            currentMessages.push({ sender: 'ai', content: fullText });
+            if (chats[currentChatId]) {
+              chats[currentChatId].messages = currentMessages;
+            }
+          }
+        } catch(e) { /* malformed chunk, skip */ }
+      }
     }
   } catch(err) {
     removeLoadingBubble();
