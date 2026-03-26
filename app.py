@@ -32,7 +32,9 @@ import requests
 # Audio processing
 import speech_recognition as sr
 from pydub import AudioSegment
-
+#stamp of the negronugget
+from flask import Response, stream_with_context
+import json
 # Import our custom modules
 from dataloader import (
     FertilizerDataset,
@@ -56,7 +58,7 @@ _fm_spec.loader.exec_module(_fm_module)
 fertilizer_orchestrate = _fm_module.orchestrate
 
 # Import LangChain components
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 # ============================================================================
 # CONFIGURATION
@@ -80,7 +82,7 @@ logger = logging.getLogger(__name__)
 
 # LLM Configuration
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
-MODEL_NAME = "gpt-oss:20b"
+MODEL_NAME = "qwen3.5:9b"
 DATASET_PATH = "data/fertilizer_dataset.csv"
 NPK_DATA_PATH = "data/fertilizer_npk_values.json"
 UPDATE_INTERVAL = 900  # 15 minutes
@@ -233,72 +235,92 @@ def get_recommendation():
             'error': str(e)
         }), 500
 
+
 @app.route('/api/chat', methods=['POST'])
 @login_required
 def chat():
-    """
-    Chat with the agricultural advisor agent.
-    Expects JSON: { "message": "user message", "session_id": "optional_session_id" }
-    """
     try:
         if agent is None:
-            return jsonify({
-                'success': False,
-                'error': 'Agent not initialized. Please check Ollama server.'
-            }), 503
-        
+            return jsonify({'success': False, 'error': 'Agent not initialized.'}), 503
+
         data = request.json
         user_message = data.get('message', '')
         session_id = data.get('session_id', 'default')
-        
+
         if not user_message:
-            return jsonify({
-                'success': False,
-                'error': 'Message is required'
-            }), 400
-        
-        # Get or create conversation history for this session
+            return jsonify({'success': False, 'error': 'Message is required'}), 400
+
         if session_id not in conversation_history:
             conversation_history[session_id] = []
-        
-        # Invoke agent with user message
-        logger.info(f"Processing message from session {session_id}: {user_message[:50]}...")
-        
-        response = agent.invoke({
-            "messages": [HumanMessage(content=user_message)]
-        })
-        
-        # Extract response text
-        if hasattr(response, 'messages') and len(response.messages) > 0:
-            agent_response = response.messages[-1].content
-        else:
-            agent_response = str(response)
-        
-        # Store in history
-        conversation_history[session_id].append({
-            'user': user_message,
-            'agent': agent_response,
-            'timestamp': datetime.now().isoformat()
-        })
-        
-        # Keep only last 20 exchanges
-        if len(conversation_history[session_id]) > 20:
-            conversation_history[session_id] = conversation_history[session_id][-20:]
-        
-        return jsonify({
-            'success': True,
-            'response': agent_response,
-            'timestamp': datetime.now().isoformat(),
-            'session_id': session_id
-        })
-        
+
+        # Build full message history for context
+        history_messages = []
+        for exchange in conversation_history[session_id]:
+            history_messages.append(HumanMessage(content=exchange['user']))
+            history_messages.append(AIMessage(content=exchange['agent']))
+        history_messages.append(HumanMessage(content=user_message))
+
+        def generate():
+            full_response = ""
+            try:
+                # stream=True tells LangGraph to yield chunks
+                for chunk in agent.stream({"messages": history_messages}):
+                    # LangGraph streams dicts like {"agent": {"messages": [AIMessageChunk(...)]}}
+                    if "agent" in chunk:
+                        for msg in chunk["agent"].get("messages", []):
+                            token = getattr(msg, "content", "")
+                            if token:
+                                full_response_holder = token  # will accumulate below
+                                yield f"data: {json.dumps({'token': token})}\n\n"
+                    elif "tools" in chunk:
+                        # tool call in progress — send a status hint
+                        yield f"data: {json.dumps({'token': ''})}\n\n"
+            except Exception as e:
+                logger.error(f"Streaming error: {e}", exc_info=True)
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
+            finally:
+                yield f"data: {json.dumps({'done': True})}\n\n"
+
+        # We also need to save history after streaming — use a wrapper
+        full_text_holder = []
+
+        def generate_and_collect():
+            full_response = ""
+            try:
+                for chunk in agent.stream({"messages": history_messages}):
+                    if "agent" in chunk:
+                        for msg in chunk["agent"].get("messages", []):
+                            token = getattr(msg, "content", "")
+                            if token:
+                                full_response += token
+                                yield f"data: {json.dumps({'token': token})}\n\n"
+            except Exception as e:
+                logger.error(f"Streaming error: {e}", exc_info=True)
+                yield f"data: {json.dumps({'error': str(e)})}\n\n"
+            finally:
+                # save to history
+                if full_response:
+                    conversation_history[session_id].append({
+                        'user': user_message,
+                        'agent': full_response,
+                        'timestamp': datetime.now().isoformat()
+                    })
+                    if len(conversation_history[session_id]) > 20:
+                        conversation_history[session_id] = conversation_history[session_id][-20:]
+                yield f"data: {json.dumps({'done': True})}\n\n"
+
+        return Response(
+            stream_with_context(generate_and_collect()),
+            mimetype='text/event-stream',
+            headers={
+                'Cache-Control': 'no-cache',
+                'X-Accel-Buffering': 'no'
+            }
+        )
+
     except Exception as e:
         logger.error(f"Error in chat endpoint: {e}", exc_info=True)
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
+        return jsonify({'success': False, 'error': str(e)}), 500
 @app.route('/api/crops', methods=['GET'])
 @login_required
 def get_crops():
